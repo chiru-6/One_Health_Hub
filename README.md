@@ -1,5 +1,8 @@
 # 🏥 One Health Hub
 
+🔗 **Live demo:** https://one-health-hub.onrender.com  
+_(Free hosting: the first load after a period of inactivity can take up to a minute while the services wake up.)_
+
 One Health Hub is a full-stack healthcare web application built during the **Advaya hackathon 2025** at BGSCET College, Bengaluru. It aims to improve healthcare accessibility, empower individuals to manage their health, and promote health democratization through smart technology.
 
 ## 🌟 Features
