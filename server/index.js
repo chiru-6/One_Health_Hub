@@ -7,7 +7,8 @@ const fs = require('fs');
 const reminderService = require('./services/reminderService');
 
 // Load environment variables
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') }); // server/.env
+dotenv.config(); // fallback: .env in the current folder
 
 // Check Cloudinary configuration
 const cloudinaryConfig = {
@@ -37,8 +38,14 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Configure CORS
+// Frontend URLs allowed to call the API. Add your live site via CLIENT_URL (comma-separated).
+const allowedOrigins = [
+  'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:5175',
+  ...(process.env.CLIENT_URL || '').split(',').map(s => s.trim()).filter(Boolean),
+];
+if (process.env.RENDER_EXTERNAL_URL) allowedOrigins.push(process.env.RENDER_EXTERNAL_URL);
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://127.0.0.1:5173','http://localhost:5175'], // Frontend URLs
+  origin: allowedOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
@@ -87,6 +94,37 @@ mongoose.connect(process.env.MONGODB_URI, {
   process.exit(1); // Exit process with failure
 });
 
+// Proxy /ai/* to the Python AI service (streams responses through unchanged).
+// Lets the browser use one origin for everything; set AI_SERVICE_URL in production.
+app.use('/ai', async (req, res) => {
+  const target = (process.env.AI_SERVICE_URL || 'http://localhost:5010').replace(/\/$/, '');
+  try {
+    const upstream = await fetch(target + req.url, {
+      method: req.method,
+      headers: { 'Content-Type': 'application/json' },
+      body: ['GET', 'HEAD'].includes(req.method) ? undefined : JSON.stringify(req.body || {}),
+    });
+    res.status(upstream.status);
+    for (const h of ['content-type', 'x-sources', 'cache-control']) {
+      const v = upstream.headers.get(h);
+      if (v) res.setHeader(h, v);
+    }
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+    if (upstream.body) {
+      for await (const chunk of upstream.body) res.write(chunk);
+    }
+    res.end();
+  } catch (err) {
+    console.error('AI proxy error:', err.message);
+    if (!res.headersSent) {
+      res.status(502).json({ answer: 'AI service is unavailable (it may be waking up). Try again shortly.', sources: [] });
+    } else {
+      res.end();
+    }
+  }
+});
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
@@ -94,16 +132,17 @@ app.use('/api/medical', medicalRoutes);
 app.use('/api/healthcare', healthcareRoutes);
 app.use('/api/medication', medicationRoutes);
 
+// Serve the built React app (client/dist) in production, so one service hosts the whole site.
+const clientDist = path.join(__dirname, '..', 'client', 'dist');
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get(/^\/(?!api\/|uploads\/).*/, (req, res) => {
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
+
 // 404 handler
 app.use((req, res) => {
   console.log('404 - Route not found:', req.method, req.url);
   res.status(404).json({ message: 'Route not found' });
 });
-
-// Serve static assets in production
-if (process.env.NODE_ENV === 'production') {
-  app.use(express.static('client/build'));
-  app.get('*', (req, res) => {
-    res.sendFile(path.resolve(__dirname, 'client', 'build', 'index.html'));
-  });
-}

@@ -22,16 +22,20 @@ One Health Hub is a full-stack healthcare web application built during the **Adv
 - **Backend**: Node.js, Express.js  
 - **Database**: MongoDB  
 - **Authentication**: JWT (JSON Web Tokens)  
-- **AI**: Integrated ML model for chatbot predictions
+- **AI**: Flask service with BM25 retrieval over a medical knowledge base + Groq LLM (streaming)
 
-## 🛠️ Installation
+## 🛠️ Installation & Deployment
 
-### Prerequisites
-
-- Node.js
-- MongoDB
-
-### Clone the Repository
+See **[DEPLOY.md](DEPLOY.md)** for the API keys you need, local setup, and one-click deployment to Render.
 
 ```bash
-git clone https://github.com/chiru-6/One_Health_Hub.git
+cp server/.env.example server/.env && cp ai-service/.env.example ai-service/.env   # fill in keys
+npm install && npm install --prefix client && pip install -r ai-service/requirements.txt
+npm run dev
+```
+
+## 📁 Structure
+
+- `client/` – React + Vite + Tailwind frontend
+- `server/` – Node/Express API (MongoDB, JWT, Cloudinary); serves the built frontend and proxies `/ai`
+- `ai-service/` – Python Flask AI service: PredictMed RAG chatbot (BM25 + Groq, streaming) and medical text simplifier

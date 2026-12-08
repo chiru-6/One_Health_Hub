@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_URL } from '../config';
 import { Plus, Clock, X, Bell } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { format, isAfter, isBefore, addMinutes } from 'date-fns';
@@ -6,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
 // API base URL
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = `${API_URL}/api`;
 
 function PillTracking() {
   const { user, loading } = useAuth();

@@ -7,28 +7,12 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': {
-        target: 'http://localhost:5000',
+      '/api': { target: 'http://localhost:5000', changeOrigin: true },
+      '/ai': {
+        target: 'http://localhost:5010',
         changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/ai/, ''),
       },
-      '/healthcare_democratization': {
-        target: 'http://localhost:5008',
-        changeOrigin: true,
-        secure: false,
-        rewrite: (path) => path
-      },
-      '/simplify': {
-        target: 'http://localhost:5008',
-        changeOrigin: true,
-        secure: false,
-        rewrite: (path) => path
-      },
-      '/test': {
-        target: 'http://localhost:5008',
-        changeOrigin: true,
-        secure: false,
-        rewrite: (path) => path
-      }
     },
   },
   resolve: {

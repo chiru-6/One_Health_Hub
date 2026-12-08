@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Send, MessageCircle, Loader } from "lucide-react";
+import { AI_URL } from "../config";
 
 function PredictMed() {
   const [input, setInput] = useState("");
@@ -18,69 +19,70 @@ function PredictMed() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    const question = input.trim();
+    if (!question || loading) return;
 
-    const userMessage = {
-      type: "user",
-      text: input,
-      timestamp: new Date().toISOString(),
-    };
-
-    setChatHistory([...chatHistory, userMessage]);
+    const now = new Date().toISOString();
+    setChatHistory((prev) => [
+      ...prev,
+      { type: "user", text: question, timestamp: now },
+      { type: "bot", text: "", timestamp: now, streaming: true },
+    ]);
     setInput("");
     setLoading(true);
 
-    try {
-      console.log("Sending request to backend...");
-      const response = await fetch(
-        "http://localhost:5010/api/healthcare/answer",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            question: input,
-          }),
-        }
-      );
+    // Update the last (bot) message in place as chunks arrive.
+    const updateBot = (fn) =>
+      setChatHistory((prev) => {
+        const copy = [...prev];
+        copy[copy.length - 1] = fn(copy[copy.length - 1]);
+        return copy;
+      });
 
-      console.log("Response status:", response.status);
+    try {
+      const response = await fetch(`${AI_URL}/api/healthcare/stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
 
       if (!response.ok) {
-        if (response.status === 404) {
-          throw new Error(
-            "API endpoint not found. Please check if the server is running and the endpoint is correct."
-          );
-        }
-        throw new Error(`HTTP error! status: ${response.status}`);
+        let msg = `HTTP error! status: ${response.status}`;
+        try {
+          const data = await response.json();
+          if (data.answer) msg = data.answer;
+        } catch { /* ignore */ }
+        throw new Error(msg);
       }
 
-      const data = await response.json();
-      console.log("Received data:", data);
-
-      const botMessage = {
-        type: "bot",
-        text: data.answer,
-        timestamp: new Date().toISOString(),
-      };
-
-      setChatHistory((prev) => [...prev, botMessage]);
+      // Short questions etc. come back as JSON, answers come back as a text stream.
+      if ((response.headers.get("content-type") || "").includes("application/json")) {
+        const data = await response.json();
+        updateBot((m) => ({ ...m, text: data.answer, streaming: false }));
+      } else {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let text = "";
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          text += decoder.decode(value, { stream: true });
+          const snapshot = text;
+          updateBot((m) => ({ ...m, text: snapshot }));
+        }
+        updateBot((m) => ({ ...m, streaming: false, timestamp: new Date().toISOString() }));
+      }
     } catch (error) {
-      console.error("Error details:", error);
-      const errorMessage = {
-        type: "bot",
+      console.error("Chat error:", error);
+      updateBot((m) => ({
+        ...m,
+        streaming: false,
         text: `Error: ${
-          error.message ||
-          "Failed to connect to the server. Please ensure the backend is running on port 5010."
+          error.message === "Failed to fetch"
+            ? "Could not reach the AI service. If it was idle it may be waking up — try again in a few seconds."
+            : error.message
         }`,
-        timestamp: new Date().toISOString(),
-      };
-      setChatHistory((prev) => [...prev, errorMessage]);
-
-      console.log("Full error object:", error);
-      console.log("Was the server running on port 5010?");
+      }));
     }
 
     setLoading(false);
@@ -132,7 +134,9 @@ function PredictMed() {
                           : "bg-gray-200 text-gray-800"
                     }`}
                   >
-                    <div className="whitespace-pre-wrap">{msg.text}</div>
+                    <div className="whitespace-pre-wrap">
+                      {msg.text || (msg.streaming && <Loader className="animate-spin" size={16} />)}
+                    </div>
                     <div className={`text-xs mt-1 ${msg.type === "user" ? "text-blue-200" : "text-gray-500"}`}>
                       {formatTime(msg.timestamp)}
                     </div>

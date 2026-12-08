@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AI_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { FileText } from 'lucide-react';
@@ -16,7 +17,7 @@ function HealthcareDemocratization() {
   useEffect(() => {
     const checkServerStatus = async () => {
       try {
-        const response = await fetch('http://localhost:5008/test', {
+        const response = await fetch(`${AI_URL}/test`, {
           headers: {
             'Accept': 'application/json',
           },
@@ -52,10 +53,10 @@ function HealthcareDemocratization() {
 
     setLoading(true);
     try {
-      console.log('Sending request to:', 'http://localhost:5008/api/medical/simplify');
+      console.log('Sending request to:', `${AI_URL}/api/medical/simplify`);
       console.log('Request body:', { text: question.trim() });
       
-      const response = await fetch('http://localhost:5008/api/medical/simplify', {
+      const response = await fetch(`${AI_URL}/api/medical/simplify`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -107,7 +108,7 @@ function HealthcareDemocratization() {
             {serverStatus === 'offline' && (
               <div className="mt-4 p-3 bg-red-100 text-red-700 rounded-md">
                 <p className="font-medium">⚠️ Server is currently unavailable</p>
-                <p className="text-sm">Please make sure the backend server is running on port 5008.</p>
+                <p className="text-sm">The AI service may be waking up — please try again in a few seconds.</p>
               </div>
             )}
           </div>

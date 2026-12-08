@@ -54,3 +54,12 @@ server/uploads/*
 # Cloudinary specific
 cloudinary_credentials.json
 cloudinary.json
+
+# Keep env templates
+!.env.example
+!**/.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/

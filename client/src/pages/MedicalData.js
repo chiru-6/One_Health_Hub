@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
+import { API_URL } from '../config';
 import { useDropzone } from 'react-dropzone';
 import { Folder, File, Plus, X, Image as ImageIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -7,12 +8,12 @@ import { useNavigate } from 'react-router-dom';
 
 // Configure axios with base URL
 const api = axios.create({
-  baseURL: 'http://localhost:5000/api',
+  baseURL: `${API_URL}/api`,
   withCredentials: true
 });
 
 // Add the server base URL for static files
-const SERVER_BASE_URL = 'http://localhost:5000';
+const SERVER_BASE_URL = API_URL;
 
 // Add a request interceptor to add the auth token to requests
 api.interceptors.request.use(
