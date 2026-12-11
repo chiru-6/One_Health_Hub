@@ -82,6 +82,21 @@ mongoose.connect(process.env.MONGODB_URI, {
 })
 .then(() => {
   console.log('Connected to MongoDB');
+
+  // Drop leftover unique indexes on fields the User schema no longer has (e.g. an old `phone_1`).
+  // A stale unique index on a missing field makes every new sign-up fail with a duplicate-key error.
+  const User = require('./models/User');
+  User.collection.indexes()
+    .then(async (indexes) => {
+      for (const idx of indexes) {
+        const fields = Object.keys(idx.key || {});
+        if (idx.name !== '_id_' && idx.unique && fields.some((f) => !User.schema.path(f))) {
+          await User.collection.dropIndex(idx.name);
+          console.log('Dropped stale users index:', idx.name);
+        }
+      }
+    })
+    .catch((e) => console.error('Index cleanup skipped:', e.message));
   // Start server only after MongoDB connection is established
   const PORT = process.env.PORT || 5000;
   httpServer.listen(PORT, () => console.log(`Server running on port ${PORT}`));
