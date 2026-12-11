@@ -26,6 +26,10 @@ services:
         sync: false
       - key: AI_SERVICE_URL       # e.g. https://one-health-hub-ai.onrender.com
         sync: false
+      - key: BREVO_API_KEY        # password-reset emails (free Brevo account)
+        sync: false
+      - key: MAIL_FROM            # sender email verified in Brevo
+        sync: false
 
   # AI service (PredictMed chatbot + medical text simplifier)
   - type: web
